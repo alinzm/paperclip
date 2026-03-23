@@ -1,0 +1,38 @@
+# Auth Gateway overlay — use alongside the main docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gateway.yml up -d
+#
+# The gateway sits on port 3200 (public-facing) and proxies to the Paperclip
+# server on its internal port 3100. Caddy is no longer needed.
+#
+# On first run, visit http://<host>:3200/gateway/login to create your account.
+# (Signup is only available when zero users exist.)
+#
+# To add users later:
+#   docker compose -f docker-compose.yml -f docker-compose.gateway.yml \
+#     exec gateway node manage-users.mjs add user@example.com "User Name"
+
+services:
+  server:
+    # Remove public port mapping — only the gateway should be exposed
+    ports: !override []
+
+  gateway:
+    build: ./gateway
+    ports:
+      - "${GATEWAY_PORT:-3200}:3200"
+    environment:
+      GATEWAY_PORT: "3200"
+      GATEWAY_UPSTREAM: "http://server:3100"
+      GATEWAY_DB: "/gateway-data/gateway.db"
+      GATEWAY_SESSION_DAYS: "${GATEWAY_SESSION_DAYS:-30}"
+      GATEWAY_COOKIE_SECURE: "${GATEWAY_COOKIE_SECURE:-false}"
+    volumes:
+      - gateway-data:/gateway-data
+    depends_on:
+      server:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  gateway-data:
